@@ -1,0 +1,27 @@
+# Genre stations. Separate from macka-radio.service, so a restart here never
+# touches the main mix, and the mix wins when the CPU is short.
+[Unit]
+Description=Macka genre stations
+After=network.target postgresql.service
+
+[Service]
+User=root
+WorkingDirectory=/srv/macka/stations
+EnvironmentFile=/etc/macka-stations.env
+Environment=AUDIO_DIR=/srv/macka/audio
+Environment=PORT=8766
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /srv/macka/stations/stations.py
+Restart=always
+RestartSec=3
+Nice=5
+CPUWeight=20
+MemoryMax=1G
+LimitNOFILE=8192
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+name: Deploy stations
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'stations/**'
+      - '.github/workflows/deploy-stations.yml'
+
+concurrency: deploy-stations
+
+jobs:
+  deploy-stations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: macka.agtc.app
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "stations/"
+          target: "/srv/macka/"
+
+      - name: Install and check
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: macka.agtc.app
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: bash /srv/macka/stations/deploy.sh

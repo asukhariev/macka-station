@@ -1,11 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppleMusicIcon, Logo, PauseIcon, PlayIcon, SpotifyIcon, YouTubeMusicIcon } from './icons';
+import { AppleMusicIcon, ChevronIcon, CloseIcon, Logo, PauseIcon, PlayIcon, SpotifyIcon, YouTubeMusicIcon } from './icons';
 
 const BASE = 'https://macka.agtc.app';
 const STREAM = process.env.NEXT_PUBLIC_STREAM_URL ?? `${BASE}/stream`;
 const NOW_URL = process.env.NEXT_PUBLIC_NOW_URL ?? `${BASE}/now`;
+const STATIONS_URL = process.env.NEXT_PUBLIC_STATIONS_URL ?? `${BASE}/s`;
+
+// The main mix is the empty slug. The other stations come from the server and
+// start there when the first listener joins.
+type Station = { slug: string; label: string; ready: boolean };
+const EVERYTHING: Station = { slug: '', label: 'everything', ready: true };
+const streamUrl = (slug: string) => (slug ? `${STATIONS_URL}/${slug}/stream` : STREAM);
+const nowUrl = (slug: string) => (slug ? `${STATIONS_URL}/${slug}/now` : NOW_URL);
 
 const SERVICES = [
   { name: 'apple music', Icon: AppleMusicIcon, url: (q: string) => `https://music.apple.com/search?term=${q}` },
@@ -33,6 +41,8 @@ export default function MackaPage() {
   const userPaused = useRef(true);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTime = useRef(0);
+  const stationRef = useRef('');
+  const pickerRef = useRef<HTMLDialogElement | null>(null);
 
   const [on, setOn] = useState(false);
   const [isLight, setIsLight] = useState(() => {
@@ -42,6 +52,9 @@ export default function MackaPage() {
   const [track, setTrack] = useState('—');
   const [status, setStatus] = useState('macka station');
   const [mindful, setMindful] = useState(false);
+  const [genre, setGenre] = useState('');
+  const [station, setStation] = useState('');
+  const [stations, setStations] = useState<Station[]>([EVERYTHING]);
 
   useEffect(() => {
     onRef.current = on;
@@ -61,11 +74,14 @@ export default function MackaPage() {
   }, []);
 
   const pollNow = useCallback(() => {
-    fetch(NOW_URL)
+    const slug = stationRef.current;
+    fetch(nowUrl(slug))
       .then(r => r.json())
-      .then((d: { track?: string; mindful?: boolean }) => {
+      .then((d: { track?: string | null; mindful?: boolean; genres?: string[] }) => {
+        if (slug !== stationRef.current) return;
         setTrack(d.track ?? '—');
         setMindful(!!d.mindful);
+        setGenre(d.genres?.[0] ?? '');
       })
       .catch(() => {});
   }, []);
@@ -80,11 +96,52 @@ export default function MackaPage() {
       const el = playerRef.current;
       if (!el || userPaused.current) return;
       if (audioCtx.current?.state === 'suspended') audioCtx.current.resume().catch(() => {});
-      el.src = STREAM;
+      el.src = streamUrl(stationRef.current);
       el.load();
       el.play().catch(() => {});
     }, delay);
   }, []);
+
+  const start = useCallback(() => {
+    const el = playerRef.current;
+    if (!el) return;
+    userPaused.current = false;
+    if (reconnectTimer.current) {
+      clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+    }
+    setOn(true);
+    setupAudio();
+    if (audioCtx.current?.state === 'suspended') audioCtx.current.resume().catch(() => {});
+    el.src = streamUrl(stationRef.current);
+    el.load();
+    el.play().catch(() => {});
+    setStatus('connecting...');
+  }, [setupAudio]);
+
+  const pick = useCallback(
+    (slug: string) => {
+      pickerRef.current?.close();
+      if (slug !== stationRef.current) {
+        stationRef.current = slug;
+        localStorage.setItem('macka-station', slug);
+        setStation(slug);
+        setTrack('—');
+        setGenre('');
+        setMindful(false);
+        pollNow();
+      } else if (onRef.current) {
+        return;
+      }
+      start();
+    },
+    [pollNow, start],
+  );
+
+  const openPicker = () => {
+    pickerRef.current?.showModal();
+    pickerRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  };
 
   const toggle = useCallback(() => {
     const el = playerRef.current;
@@ -105,15 +162,8 @@ export default function MackaPage() {
       return;
     }
 
-    userPaused.current = false;
-    setOn(true);
-    setupAudio();
-    if (audioCtx.current?.state === 'suspended') audioCtx.current.resume().catch(() => {});
-    el.src = STREAM;
-    el.load();
-    el.play().catch(() => {});
-    setStatus('connecting...');
-  }, [setupAudio]);
+    start();
+  }, [start]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -136,6 +186,7 @@ export default function MackaPage() {
 
     el.addEventListener('playing', () => {
       setStatus('live');
+      pollNow();
       if (reconnectTimer.current) {
         clearTimeout(reconnectTimer.current);
         reconnectTimer.current = null;
@@ -156,7 +207,20 @@ export default function MackaPage() {
       if (!userPaused.current) reconnect(6000);
     });
 
-    pollNow();
+    // Until the server has stations, this fails and the player stays a one-station player.
+    fetch(`${STATIONS_URL}/stations`)
+      .then(r => r.json())
+      .then((list: Station[]) => {
+        setStations([EVERYTHING, ...list]);
+        const saved = localStorage.getItem('macka-station');
+        if (saved && !onRef.current && list.some(x => x.slug === saved && x.ready)) {
+          stationRef.current = saved;
+          setStation(saved);
+          setTrack('—');
+        }
+      })
+      .catch(() => {})
+      .finally(pollNow);
     pollRef.current = setInterval(pollNow, 5000);
 
     return () => {
@@ -193,6 +257,12 @@ export default function MackaPage() {
   return (
     <main id="app-shell">
       <header id="top-bar">
+        {stations.length > 1 && (
+          <button id="station-btn" aria-haspopup="dialog" onClick={openPicker}>
+            {stations.find(x => x.slug === station)?.label}
+            <ChevronIcon />
+          </button>
+        )}
         <button
           className="ctrl-btn"
           title="light / dark"
@@ -217,7 +287,7 @@ export default function MackaPage() {
               {artist && <p id="artist">{artist}</p>}
             </>
           )}
-          <p id="status">{status}</p>
+          <p id="status">{status === 'live' && genre ? `live · ${genre}` : status}</p>
         </div>
 
         <button id="play-btn" onClick={toggle} aria-label={on ? 'Pause' : 'Play'}>
@@ -240,6 +310,26 @@ export default function MackaPage() {
           ))}
         </nav>
       </section>
+
+      <dialog id="picker" ref={pickerRef} aria-label="Stations">
+        <header>
+          <span>stations</span>
+          <button className="ctrl-btn" aria-label="Close" onClick={() => pickerRef.current?.close()}>
+            <CloseIcon />
+          </button>
+        </header>
+        <ul>
+          {stations.map(({ slug, label, ready }) => (
+            <li key={slug}>
+              <button disabled={!ready} aria-current={slug === station} onClick={() => pick(slug)}>
+                {label}
+                {!ready && <small>soon</small>}
+                {slug === station && on && <small>{status}</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </dialog>
     </main>
   );
 }
