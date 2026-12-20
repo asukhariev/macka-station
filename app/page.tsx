@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppleMusicIcon, Logo, PauseIcon, PlayIcon, SpotifyIcon, YouTubeMusicIcon } from './icons';
 
 const BASE = 'https://macka.agtc.app';
-const STREAM_HI = process.env.NEXT_PUBLIC_STREAM_URL ?? `${BASE}/stream`;
-const STREAM_LO = process.env.NEXT_PUBLIC_STREAM_LO_URL ?? `${BASE}/stream-lo`;
+const STREAM = process.env.NEXT_PUBLIC_STREAM_URL ?? `${BASE}/stream`;
 const NOW_URL = process.env.NEXT_PUBLIC_NOW_URL ?? `${BASE}/now`;
 
 const SERVICES = [
@@ -31,7 +30,6 @@ export default function MackaPage() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const onRef = useRef(false);
-  const isLoRef = useRef(false);
   const userPaused = useRef(true);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTime = useRef(0);
@@ -41,14 +39,9 @@ export default function MackaPage() {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('macka-theme') === 'light';
   });
-  const [isLo, setIsLo] = useState(false);
   const [track, setTrack] = useState('—');
   const [status, setStatus] = useState('macka station');
   const [mindful, setMindful] = useState(false);
-
-  useEffect(() => {
-    isLoRef.current = isLo;
-  }, [isLo]);
 
   useEffect(() => {
     onRef.current = on;
@@ -87,7 +80,7 @@ export default function MackaPage() {
       const el = playerRef.current;
       if (!el || userPaused.current) return;
       if (audioCtx.current?.state === 'suspended') audioCtx.current.resume().catch(() => {});
-      el.src = isLoRef.current ? STREAM_LO : STREAM_HI;
+      el.src = STREAM;
       el.load();
       el.play().catch(() => {});
     }, delay);
@@ -116,7 +109,7 @@ export default function MackaPage() {
     setOn(true);
     setupAudio();
     if (audioCtx.current?.state === 'suspended') audioCtx.current.resume().catch(() => {});
-    el.src = isLoRef.current ? STREAM_LO : STREAM_HI;
+    el.src = STREAM;
     el.load();
     el.play().catch(() => {});
     setStatus('connecting...');
@@ -200,21 +193,6 @@ export default function MackaPage() {
   return (
     <main id="app-shell">
       <header id="top-bar">
-        <button
-          className="ctrl-btn"
-          title="hi / lo quality"
-          aria-label={`Stream quality: ${isLo ? 'low' : 'high'}`}
-          onClick={() => {
-            const next = !isLoRef.current;
-            setIsLo(next);
-            if (onRef.current && playerRef.current) {
-              playerRef.current.src = next ? STREAM_LO : STREAM_HI;
-              playerRef.current.play().catch(() => {});
-            }
-          }}
-        >
-          {isLo ? 'lo' : 'hi'}
-        </button>
         <button
           className="ctrl-btn"
           title="light / dark"

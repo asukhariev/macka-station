@@ -60,12 +60,12 @@ a:focus-visible {
   font: 700 16px/20px "Courier New", monospace;
 }
 
-/* Top bar: the 48px tap areas are centred on the content edge, so "hi" and the
-   dot line up with the text below. */
+/* Top bar: the 48px tap area hangs past the content edge, so the dot lines up
+   with the text below. */
 #top-bar {
   flex-shrink: 0;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 12px calc(var(--pad) - 12px) 0;
 }
 
