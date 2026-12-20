@@ -245,8 +245,14 @@ a:focus-visible {
   }
 
   #services a {
-    flex-direction: row;
     align-items: center !important;
     white-space: nowrap;
+  }
+}
+
+/* Icon and label side by side only when the three links fit beside the play button. */
+@media (min-width: 1140px) {
+  #services a {
+    flex-direction: row;
   }
 }
