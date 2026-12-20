@@ -163,33 +163,34 @@ a:focus-visible {
 #services {
   grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   border-top: 2px solid var(--line);
-  padding-top: 8px;
+  padding-top: 12px;
+}
+
+#services span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
 }
 
 #services.hidden {
   visibility: hidden;
 }
 
+/* 48px tap areas; the last one hangs past the edge so its icon lines up with play. */
 #services a {
+  width: 48px;
+  height: 48px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0;
+  justify-content: center;
   color: inherit;
-  font-size: 13px;
-  line-height: 16px;
-  text-decoration: none;
-}
-
-#services a:first-child {
-  align-items: flex-start;
 }
 
 #services a:last-child {
-  align-items: flex-end;
+  margin-right: -12px;
 }
 
 @media (hover: hover) {
@@ -226,7 +227,7 @@ a:focus-visible {
   }
 
   #status,
-  #services a {
+  #services span {
     font-size: 14px;
     line-height: 18px;
   }
@@ -239,20 +240,11 @@ a:focus-visible {
   #services {
     grid-column: auto;
     justify-content: flex-end;
-    gap: 32px;
     border-top: 0;
     padding-top: 0;
   }
 
-  #services a {
-    align-items: center !important;
-    white-space: nowrap;
-  }
-}
-
-/* Icon and label side by side only when the three links fit beside the play button. */
-@media (min-width: 1140px) {
-  #services a {
-    flex-direction: row;
+  #services span {
+    margin-right: 12px;
   }
 }

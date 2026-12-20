@@ -14,10 +14,10 @@ const SERVICES = [
 ];
 
 // "/now" sends one string: "Artist - Title". Some file names also start with a
-// track number ("13 - beatvadda - dafunk"), which breaks the search.
+// track number ("13 - beatvadda - dafunk") or "Various Artists", which break the search.
 function parseTrack(raw: string) {
   const sep = /\s+[-–—]\s+/;
-  const unnumbered = raw.replace(/^\d{1,3}\s*[-.]\s*/, '');
+  const unnumbered = raw.replace(/^\d{1,3}\s*[-.]\s*/, '').replace(/^various artists\s+[-–—]\s+/i, '');
   const text = (sep.test(unnumbered) ? unnumbered : raw).trim();
   const m = sep.exec(text);
   if (!m) return { artist: '', title: text };
@@ -225,10 +225,17 @@ export default function MackaPage() {
         </button>
 
         <nav id="services" aria-label="Find this track in" className={known && !mindful ? '' : 'hidden'}>
+          <span>find in</span>
           {SERVICES.map(({ name, Icon, url }) => (
-            <a key={name} href={url(query)} target="_blank" rel="noopener noreferrer" title={`find in ${name}`}>
+            <a
+              key={name}
+              href={url(query)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={name}
+              aria-label={`Find in ${name}`}
+            >
               <Icon />
-              <span>{name}</span>
             </a>
           ))}
         </nav>
